@@ -29,6 +29,15 @@ jobs:
       # rebuild after an input bump does not start from an empty store. Free,
       # and needs no secrets.
       - uses: DeterminateSystems/magic-nix-cache-action@v15
+        with:
+          use-gha-cache: "enabled"
+          # Both caches default to probing opportunistically, and the FlakeHub
+          # probe fails on every run for anyone not subscribed -- reported as
+          # "the workflow is misconfigured", which it is not. Saying "disabled"
+          # outright is what silences that, rather than granting the
+          # `id-token: write` the probe asks for to reach a paid cache this
+          # repo does not use.
+          use-flakehub: "disabled"
 
       - name: Update flake inputs and open a PR
         uses: DeterminateSystems/update-flake-lock@v29
