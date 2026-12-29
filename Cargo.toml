@@ -1,0 +1,18 @@
+[package]
+name = "tile-mover"
+version = "0.1.0"
+edition = "2021"
+description = "Move live zellij panes between tabs from the command line, over zellij pipe"
+license = "MIT"
+repository = "https://github.com/guttermonk/tile-mover"
+
+# A zellij plugin is a wasm *binary*: register_plugin! defines main() and the
+# exported load/update/pipe/render symbols, so there is no [lib] section here.
+[dependencies]
+zellij-tile = "0.46.2"
+
+[profile.release]
+opt-level = "z"
+lto = true
+codegen-units = 1
+strip = true
