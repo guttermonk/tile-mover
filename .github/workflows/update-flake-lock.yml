@@ -25,20 +25,13 @@ jobs:
       # the installer has to support flakes; this one enables them by default.
       - uses: DeterminateSystems/nix-installer-action@v23
 
-      # Shares the Nix store between runs through the Actions cache, so a
-      # rebuild after an input bump does not start from an empty store. Free,
-      # and needs no secrets.
-      - uses: DeterminateSystems/magic-nix-cache-action@v15
-        with:
-          use-gha-cache: "enabled"
-          # Both caches default to probing opportunistically, and the FlakeHub
-          # probe fails on every run for anyone not subscribed -- reported as
-          # "the workflow is misconfigured", which it is not. Saying "disabled"
-          # outright is what silences that, rather than granting the
-          # `id-token: write` the probe asks for to reach a paid cache this
-          # repo does not use.
-          use-flakehub: "disabled"
-
+      # There is deliberately no binary cache action here. magic-nix-cache was
+      # tried and measured net-negative on this flake: the build itself went
+      # 1m41s cold -> 1m26s warm, while its post-run upload went 1.4s -> 5m39s,
+      # for 976 MiB of Actions cache. Almost the whole closure already
+      # substitutes from cache.nixos.org, and upstream paths are explicitly not
+      # re-cached, so there is little left to cache but the fenix toolchain --
+      # five and a half minutes of upload to save fifteen seconds of compile.
       - name: Update flake inputs and open a PR
         uses: DeterminateSystems/update-flake-lock@v29
         with:
