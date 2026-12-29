@@ -1,0 +1,64 @@
+name: Update flake.lock
+
+# nixpkgs here tracks nixos-unstable and fenix tracks its own tip, so both
+# inputs drift on their own. Dependabot has no Nix support and cannot see
+# either one; this is the equivalent for them.
+on:
+  schedule:
+    # Mondays, 05:17 UTC. Off the hour deliberately -- top-of-hour is when
+    # every other scheduled job on GitHub queues up.
+    - cron: "17 5 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  update:
+    name: Update inputs and verify the build still works
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      # The flake needs fenix for a rustc carrying the wasm32-wasip1 std, so
+      # the installer has to support flakes; this one enables them by default.
+      - uses: DeterminateSystems/nix-installer-action@v23
+
+      # Shares the Nix store between runs through the Actions cache, so a
+      # rebuild after an input bump does not start from an empty store. Free,
+      # and needs no secrets.
+      - uses: DeterminateSystems/magic-nix-cache-action@v15
+
+      - name: Update flake inputs and open a PR
+        uses: DeterminateSystems/update-flake-lock@v29
+        with:
+          branch: flake-lock-update
+          commit-msg: "Update flake inputs."
+          pr-title: "Update flake inputs."
+          pr-body: |
+            `nix flake update`, run by `.github/workflows/update-flake-lock.yml`.
+
+            The run that opened this PR also ran `nix flake check` and
+            `nix build` against the updated lock. Those results are on the
+            workflow run, not on this PR -- a PR opened with `GITHUB_TOKEN`
+            does not trigger further workflows, so no checks appear here.
+            Read the run before merging.
+
+      # `nix flake check` on this flake only evaluates the derivations -- the
+      # flake exposes no `checks` output -- so it catches eval breakage but
+      # never compiles anything. `nix build` is what actually proves a bumped
+      # nixpkgs or fenix still produces a plugin.
+      - name: Evaluate flake outputs
+        run: nix flake check --print-build-logs
+
+      - name: Build the plugin
+        run: nix build --print-build-logs
+
+      - name: Confirm the artifact is really a wasm module
+        run: |
+          test -f result/bin/tile-mover.wasm
+          # \0asm -- zellij rejects anything else, and a toolchain bump is
+          # exactly the sort of thing that can produce a host binary here.
+          head -c4 result/bin/tile-mover.wasm | od -An -tx1 | grep -q '00 61 73 6d'
+          echo "ok: $(stat -c%s result/bin/tile-mover.wasm) bytes of wasm"
